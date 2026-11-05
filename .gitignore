@@ -7,3 +7,4 @@ tsconfig.tsbuildinfo
 .hydrate-test-out
 hydrate-captures
 .claude/settings.local.json
+doppel-captures

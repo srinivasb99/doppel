@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "hydrate": {
+    "doppel": {
       "command": "node",
-      "args": ["./bin/hydrate-mcp.mjs"]
+      "args": ["./bin/doppel-mcp.mjs"]
     }
   }
 }

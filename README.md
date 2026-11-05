@@ -1,6 +1,45 @@
-# Hydrate
+# Doppel
 
-Turn any HTML page into a clean **Next.js (App Router) + TypeScript** project — from a web UI, or from an AI agent through the **Hydrate MCP server**.
+**Capture any page exactly as you see it — logged in, every state, every animation — and turn it into a clean Next.js project.**
+
+Doppel = a capture engine (your own Brave, logged in, SingleFile + video + motion specs) + **Hydrate**, the HTML → Next.js converter.
+
+```
+live page ──► capture (logged in) ──► states ──► motion (video, frames, keyframes, easing) ──► Next.js project ──► verify
+```
+
+## Capture side (`doppel_*` tools)
+
+Pages open in your installed **Brave** on a fresh, slim copy of your Brave profile (cookies, local storage and the
+site's IndexedDB), so anything you're signed in to in Brave works here. Your real profile is only read; copies live
+in `~/.doppel/sessions/` and are deleted after each run.
+
+| Tool | What you get |
+| --- | --- |
+| `doppel_capture_page` | SingleFile HTML + screenshot, plus the Lottie / Rive / video / font files the page loaded |
+| `doppel_capture_flow` | Steps (click, press, type, wait…) with SingleFile HTML + screenshot at every marked state |
+| `doppel_record_motion` | `motion.mp4` (trimmed, optionally cropped to one element), every frame, a contact sheet, `motion-spec.json` and `MOTION.md` |
+| `doppel_grab_assets` | Every Lottie, Rive, video, font, image and audio file, with `assets.json` |
+| `doppel_clone` | All in one: capture → Next.js project, with `MOTION.md`, `doppel/motion-spec.json`, `doppel/motion.mp4`, `doppel/reference.png` and the animation files in `public/doppel/` |
+| `doppel_login_status` | ok / logged-out / no-access for a URL |
+
+`motion-spec.json` lists every CSS animation, CSS transition and Web Animation that ran — target element, keyframes,
+duration, delay, easing (`cssTimingFunction` for CSS animations) — plus the `@keyframes` rules used, step marks, and a
+trace of inline-style changes for JavaScript-driven motion. `MOTION.md` is the readable version.
+
+Steps look like `{ "do": "click", "target": "text=Check", "snapshot": "checked" }`. Targets are Playwright selectors
+(`text=…`, `role=…`, `css=…`) or CSS. Other steps: `press`, `type`, `hover`, `scroll`, `wait`, `waitFor`, `goto`, `snapshot`.
+
+Captures go to `doppel-captures/<site>/<date>-<name>/` in the folder the agent works in (override with `outputRoot`
+or `DOPPEL_CAPTURE_DIR`). Settings: `DOPPEL_BRAVE_APP`, `DOPPEL_BRAVE_DATA`, `DOPPEL_BRAVE_PROFILE`,
+`DOPPEL_PROFILE_DIR`, `DOPPEL_FFMPEG`. Needs `ffmpeg` for video. macOS may ask once to let Brave read
+"Brave Safe Storage"; choose Always Allow.
+
+Heads-up: flows that answer questions or press buttons act on your real account on that site.
+
+## Converter side (Hydrate)
+
+Turn any HTML page into a clean **Next.js (App Router) + TypeScript** project — from a web UI, or through the `hydrate_*` tools.
 
 ```
 HTML file / URL ──► inspect ──► convert ──► verify (tsc + next build) ──► refactor
@@ -47,12 +86,12 @@ Node ≥ 20.11. URL capture needs Chrome/Chromium (auto-detected, or set `HYDRAT
 
 ## MCP server
 
-Stdio server exposing the converter to any MCP client.
+One stdio server with both halves (`doppel_*` capture tools and `hydrate_*` converter tools).
 
 **Claude Code** — already configured for this folder via `.mcp.json`. To use it from any project:
 
 ```bash
-claude mcp add hydrate -- node /Users/srinivasbajin/Files/Hydrate/bin/hydrate-mcp.mjs
+claude mcp add doppel -- node /Users/srinivasbajin/Files/Doppel/bin/doppel-mcp.mjs
 ```
 
 **Claude Desktop / Cursor / others** — add to the client's MCP config:
@@ -60,9 +99,9 @@ claude mcp add hydrate -- node /Users/srinivasbajin/Files/Hydrate/bin/hydrate-mc
 ```json
 {
   "mcpServers": {
-    "hydrate": {
+    "doppel": {
       "command": "node",
-      "args": ["/Users/srinivasbajin/Files/Hydrate/bin/hydrate-mcp.mjs"]
+      "args": ["/Users/srinivasbajin/Files/Doppel/bin/doppel-mcp.mjs"]
     }
   }
 }

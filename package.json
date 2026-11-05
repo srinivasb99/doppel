@@ -1,12 +1,13 @@
 {
-  "name": "hydrate",
-  "version": "0.2.0",
-  "description": "Convert saved HTML pages into clean React / Next.js App Router projects (web UI + MCP server).",
+  "name": "doppel",
+  "version": "0.3.0",
+  "description": "Capture any page as you see it (logged in, every state, every animation) and turn it into a clean Next.js project. Web UI + MCP server.",
   "private": true,
   "engines": {
     "node": ">=20.11"
   },
   "bin": {
+    "doppel-mcp": "./bin/doppel-mcp.mjs",
     "hydrate-mcp": "./bin/hydrate-mcp.mjs"
   },
   "scripts": {
@@ -29,6 +30,7 @@
     "lucide-react": "^1.14.0",
     "monaco-editor": "0.55.1",
     "next": "^16.4.5",
+    "playwright-core": "1.64.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "single-file-cli": "^2.0.83",

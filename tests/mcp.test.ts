@@ -39,6 +39,12 @@ describe("hydrate MCP server", () => {
   it("lists its tools and prompt", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      "doppel_capture_flow",
+      "doppel_capture_page",
+      "doppel_clone",
+      "doppel_grab_assets",
+      "doppel_login_status",
+      "doppel_record_motion",
       "hydrate_capture_url",
       "hydrate_convert_html",
       "hydrate_html_to_jsx",

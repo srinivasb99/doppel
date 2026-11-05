@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Launcher for the Hydrate MCP server (stdio). Registers tsx so the TypeScript
+// Older name for bin/doppel-mcp.mjs, kept so existing configs keep working.
+// Launcher for the Doppel MCP server (stdio). Registers tsx so the TypeScript
 // sources run directly, and tells the server where Hydrate is installed.
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";

@@ -1,6 +1,7 @@
 /**
- * Hydrate MCP server — lets an agent turn any HTML page into a Next.js
- * (App Router, TypeScript) project, then verify that it type-checks and builds.
+ * Doppel MCP server — captures any page as you see it (logged in, every state, every animation) and turns it
+ * into a Next.js (App Router, TypeScript) project, then verifies that it type-checks and builds.
+ * The converter half is Hydrate (hydrate_* tools); the capture half is in ./doppel-tools.ts.
  *
  * Transport: stdio. Never write to stdout except through the transport.
  */
@@ -17,8 +18,9 @@ import { parseHtmlWithJsdom } from "../lib/node-dom";
 import { isEmptyDir, safeJoin, writeProjectFiles } from "../lib/server/files";
 import { npmCommand, runCommand } from "../lib/server/process";
 import { captureWithSingleFile } from "../lib/server/singlefile";
+import { DOPPEL_INSTRUCTIONS, registerDoppelTools } from "./doppel-tools";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 const MAX_HTML_BYTES = 150 * 1024 * 1024;
 const MAX_FETCH_BYTES = 30 * 1024 * 1024;
 const env = { parseHtml: parseHtmlWithJsdom };
@@ -26,7 +28,11 @@ const env = { parseHtml: parseHtmlWithJsdom };
 /** Hydrate's install dir (single-file-cli lives in its node_modules). Set by bin/hydrate-mcp.mjs. */
 const HYDRATE_ROOT = process.env.HYDRATE_ROOT || process.cwd();
 
-const INSTRUCTIONS = `Hydrate converts HTML into a Next.js App Router project (TypeScript, React 19).
+const INSTRUCTIONS = `Doppel captures live pages and converts them into Next.js App Router projects (TypeScript, React 19).
+
+${DOPPEL_INSTRUCTIONS}
+
+Converter (Hydrate):
 
 Recommended workflow:
 1. hydrate_inspect_html — survey the page (scripts, relative URLs, frameworks, sections).
@@ -121,7 +127,8 @@ function progressReporter(extra: unknown, total: number) {
 /* ── server ──────────────────────────────────────────────────────────────── */
 
 export function createHydrateServer(): McpServer {
-  const server = new McpServer({ name: "hydrate", version: VERSION }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "doppel", version: VERSION }, { instructions: INSTRUCTIONS });
+  registerDoppelTools(server);
 
   server.registerTool(
     "hydrate_inspect_html",
@@ -430,10 +437,10 @@ export function createHydrateServer(): McpServer {
 async function main() {
   const server = createHydrateServer();
   await server.connect(new StdioServerTransport());
-  process.stderr.write(`hydrate-mcp ${VERSION} ready (stdio)\n`);
+  process.stderr.write(`doppel-mcp ${VERSION} ready (stdio)\n`);
 }
 
 main().catch((error) => {
-  process.stderr.write(`hydrate-mcp failed to start: ${error instanceof Error ? error.stack : String(error)}\n`);
+  process.stderr.write(`doppel-mcp failed to start: ${error instanceof Error ? error.stack : String(error)}\n`);
   process.exit(1);
 });
