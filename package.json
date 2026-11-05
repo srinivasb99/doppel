@@ -1,0 +1,46 @@
+{
+  "name": "hydrate",
+  "version": "0.2.0",
+  "description": "Convert saved HTML pages into clean React / Next.js App Router projects (web UI + MCP server).",
+  "private": true,
+  "engines": {
+    "node": ">=20.11"
+  },
+  "bin": {
+    "hydrate-mcp": "./bin/hydrate-mcp.mjs"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "mcp": "tsx mcp/server.ts",
+    "mcp:inspect": "npx @modelcontextprotocol/inspector tsx mcp/server.ts"
+  },
+  "dependencies": {
+    "@lobehub/fluent-emoji": "^4.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@monaco-editor/react": "^4.7.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "framer-motion": "^12.38.0",
+    "jsdom": "^30.1.3",
+    "lucide-react": "^1.14.0",
+    "monaco-editor": "0.55.1",
+    "next": "^16.4.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "single-file-cli": "^2.0.83",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.0"
+  }
+}

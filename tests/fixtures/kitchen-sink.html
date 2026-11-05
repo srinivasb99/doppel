@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <title>Acme — Ship faster</title>
+  <meta name="description" content="Acme helps teams ship faster.">
+  <meta property="og:title" content="Acme">
+  <meta property="og:image" content="/og.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="canonical" href="https://acme.test/">
+  <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==">
+  <link rel="stylesheet" href="/css/site.css">
+  <style>
+    @charset "utf-8";
+    body { font-family: system-ui; }
+    @import url("https://fonts.example/inter.css");
+    .hero { background: url(data:image/gif;base64,R0lGODlhAQABAAAAACw=) no-repeat; }
+    .logo { background-image: url("img/logo.svg"); }
+  </style>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Acme <Inc>"}</script>
+  <script src="/js/app.js"></script>
+</head>
+<body class="page" onload="init()">
+  <div id="__next">
+    <header class="site-header"><nav aria-label="Main menu"><a href="/">Home</a> <a href="/pricing">Pricing</a> <a href="javascript:void(0)" onclick="openMenu()">Menu</a></nav></header>
+    <section class="hero" id="hero">
+      <h1>Ship <em>faster</em> with Acme</h1>
+      <p>Hello <strong>world</strong>, this is <a href="#x">inline</a>.</p>
+      <img src="img/hero.png" srcset="img/hero.png 1x, img/hero@2x.png 2x" alt="Hero" loading="lazy">
+      <video loop muted playsinline poster="/poster.jpg"><source src="/intro.mp4" type="video/mp4"></video>
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient><clipPath id="c"><rect width="10" height="10"/></clipPath></defs><path d="M0 0h24v24H0z" fill="url(#g)" stroke-width="2" clip-path="url(#c)"/><use xlink:href="#g"/></svg>
+    </section>
+    <section id="features-7f3a9c21">
+      <h2>Everything you need</h2>
+      <ul class="grid"><li style="color: red; -webkit-transform: none; --accent: #f00; margin: 0 !important">One {curly}</li><li>Two &amp; three &lt;tags&gt;</li></ul>
+      <pre><code>const x = 1;
+  indented();
+</code></pre>
+      <div x-data="{open:false}" @click="open = !open" :class="{a: open}" hx-get="/more" data-Track="cta" aria-Label="More">More</div>
+      <my-widget some-prop="1" class="w"></my-widget>
+      <template><p>Template content</p></template>
+    </section>
+    <form action="https://forms.example/submit" method="post" class="contact">
+      <label for="email">Email</label>
+      <input id="email" type="email" name="email" value="a@b.c" required autofocus>
+      <input type="checkbox" name="agree" checked>
+      <input type="hidden" name="token" value="abc">
+      <select name="plan"><option value="free">Free</option><option value="pro" selected>Pro</option></select>
+      <select name="tags" multiple><option selected>a</option><option value="b" selected>B</option></select>
+      <textarea name="msg" rows="3">Line one
+Line two</textarea>
+      <div contenteditable="true">Edit me</div>
+      <button type="submit" onclick="track()">Send</button>
+    </form>
+    <footer><p>&copy; 2026 Acme. <span>All</span> <span>rights</span> reserved.</p></footer>
+  </div>
+  <script>window.ready = true;</script>
+</body>
+</html>
