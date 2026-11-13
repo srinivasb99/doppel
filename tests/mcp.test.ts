@@ -42,8 +42,12 @@ describe("hydrate MCP server", () => {
       "doppel_capture_flow",
       "doppel_capture_page",
       "doppel_clone",
+      "doppel_compare",
       "doppel_grab_assets",
+      "doppel_login",
       "doppel_login_status",
+      "doppel_logins",
+      "doppel_pass_check",
       "doppel_record_motion",
       "hydrate_capture_url",
       "hydrate_convert_html",
@@ -55,6 +59,8 @@ describe("hydrate MCP server", () => {
     const { prompts } = await client.listPrompts();
     expect(prompts.map((p) => p.name)).toContain("convert-html-to-nextjs");
     expect(client.getInstructions()).toContain("hydrate_verify_project");
+    expect(client.getInstructions()).toContain("NEVER ask the user to paste a password");
+    expect(client.getServerVersion()?.icons?.length).toBeGreaterThan(0);
   });
 
   it("inspects a file", async () => {

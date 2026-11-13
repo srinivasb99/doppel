@@ -32,6 +32,22 @@ const DEFAULT_OPTIONS = {
   maxParallelWorkers: 8,
 };
 
+/**
+ * For exact, responsive clones: keep everything another breakpoint needs. SingleFile's defaults drop CSS rules and
+ * elements that don't apply at the capture width (mobile nav, @media blocks, srcset alternatives), which is fine for
+ * an archive of one width and fatal for a clone that must match at 390px too.
+ */
+export const RESPONSIVE_OPTIONS = {
+  removeHiddenElements: false,
+  removeUnusedStyles: false,
+  removeUnusedFonts: false,
+  removeAlternativeFonts: false,
+  removeAlternativeMedias: false,
+  removeAlternativeImages: false,
+  blockAlternativeImages: false,
+  compressHTML: false,
+};
+
 const bound = new WeakSet();
 
 /** The bridge SingleFile falls back to when the page's own fetch is refused (CORS and the like). */

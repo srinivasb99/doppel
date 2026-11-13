@@ -115,7 +115,7 @@ describe("css", () => {
     expect(hero).toContain('src={"https://acme.test/blog/img/hero.png"}');
     expect(hero).toContain("https://acme.test/blog/img/hero@2x.png 2x");
     expect(file(project, "components/generated/SiteHeader.tsx")).toContain('href={"/pricing"}');
-    expect(file(project, "public/hydrate-capture.css")).toContain('url("https://acme.test/blog/img/logo.svg")');
+    expect(file(project, "public/styles/site.css")).toContain('url("https://acme.test/blog/img/logo.svg")');
     expect(file(project, "app/layout.tsx")).toContain('href={"https://acme.test/css/site.css"}');
     expect(file(project, "app/layout.tsx")).toContain('metadataBase: new URL("https://acme.test")');
   });
@@ -158,7 +158,7 @@ describe("project generation", () => {
   it("extracts data: URIs to public/assets and reports warnings", async () => {
     const project = await convert(fixture("kitchen-sink.html"));
     expect(project.stats.dataUriCount).toBeGreaterThanOrEqual(2);
-    expect(file(project, "public/hydrate-capture.css")).toMatch(/url\("\/assets\/\d+-css\.gif"\)/);
+    expect(file(project, "public/styles/site.css")).toMatch(/url\("\/assets\/\d+-css\.gif"\)/);
     expect(project.warnings.join("\n")).toMatch(/Inline event handlers/);
     expect(file(project, "CONVERSION_REPORT.md")).toContain("## Needs review");
   });

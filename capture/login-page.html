@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Doppel sign-in</title>
+<link rel="icon" href="__ICON__">
+<style>
+  /* Layout: a working console, not a modal. Left: the one thing you must do now. Right: what Doppel is doing in the
+     site's tab, live. Native system type, because this is a local utility handling your password, not a website. */
+  :root {
+    --ground: #f4f6f5;
+    --surface: #ffffff;
+    --ink: #0e1715;
+    --ink-2: #44514d;
+    --ink-3: #75837f;
+    --line: #dde3e1;
+    --line-2: #c3ccc9;
+    --accent: #0a7a6b;
+    --on-accent: #ffffff;
+    --focus: rgba(10, 122, 107, 0.3);
+    --danger: #b03a1e;
+    --danger-bg: #fbefeb;
+    --console: #0d1413;
+    --console-ink: #d9e3e0;
+    --console-dim: #6f817c;
+    --console-line: #1c2725;
+    --live: #2dd4bf;
+    --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #0a0f0e;
+      --surface: #0f1615;
+      --ink: #e7eeec;
+      --ink-2: #a1afab;
+      --ink-3: #6d7c78;
+      --line: #1e2927;
+      --line-2: #2d3b38;
+      --accent: #2dd4bf;
+      --on-accent: #032621;
+      --focus: rgba(45, 212, 191, 0.32);
+      --danger: #f2937a;
+      --danger-bg: #2a1712;
+      --console: #070b0a;
+      --console-line: #18211f;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  .shell { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); }
+  @media (max-width: 860px) { .shell { grid-template-columns: 1fr; } }
+
+  /* left: the task */
+  .task { display: flex; flex-direction: column; padding-block: 20px 40px; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: 24px; }
+  .bar { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
+  .bar img { width: 22px; height: 22px; border-radius: 6px; }
+  .bar .where { margin-left: auto; font: 12px/1 var(--mono); color: var(--ink-3); }
+  .content { width: 100%; max-width: 400px; margin: clamp(32px, 12vh, 120px) 0 0 clamp(0px, 9vw, 112px); display: grid; gap: 28px; }
+  .target { display: flex; align-items: center; gap: 8px; min-width: 0; font: 12.5px/1.4 var(--mono); color: var(--ink-3); }
+  .target img { width: 16px; height: 16px; border-radius: 3px; flex: none; }
+  .target span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .content > section { display: grid; gap: 10px; justify-items: start; }
+  .content > section > .status, .content > section > .actions { margin-top: 10px; }
+  h1 { margin: 2px 0 0; font-size: 26px; line-height: 1.2; letter-spacing: -0.022em; font-weight: 650; text-wrap: balance; }
+  .lede { margin: 0; color: var(--ink-2); max-width: 46ch; }
+
+  form { display: grid; gap: 18px; }
+  .field { display: grid; gap: 6px; }
+  label { font-size: 13.5px; font-weight: 550; }
+  .control { position: relative; }
+  input[type=text], input[type=email], input[type=password] {
+    width: 100%; height: 44px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--line-2);
+    background: var(--surface); color: var(--ink); font: 16px var(--sans); outline: none;
+    transition: border-color 120ms, box-shadow 120ms;
+  }
+  input:hover { border-color: var(--ink-3); }
+  input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+  input[aria-invalid=true] { border-color: var(--danger); }
+  .control input[type=password], .control input.pw { padding-right: 64px; }
+  .reveal { position: absolute; right: 6px; top: 6px; height: 32px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--ink-2); font: 500 13px var(--sans); cursor: pointer; }
+  .reveal:hover { background: var(--ground); color: var(--ink); }
+  .reveal:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input.code { height: 56px; font: 600 26px/1 var(--mono); letter-spacing: 0.32em; padding-left: 16px; font-variant-numeric: tabular-nums; }
+
+  .alert { display: block; padding: 10px 12px; border-radius: 7px; background: var(--danger-bg); color: var(--danger); font-size: 14px; border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent); }
+  .alert b { font-weight: 600; }
+  .quote { margin: 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--line-2); color: var(--ink-2); font-size: 14px; }
+  .quote .who { display: block; font: 12px var(--mono); color: var(--ink-3); margin-bottom: 2px; }
+
+  .option { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; font-size: 14px; cursor: pointer; }
+  .option input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+  .option small { display: block; color: var(--ink-3); font-size: 13px; line-height: 1.45; margin-top: 2px; }
+  details { font-size: 14px; color: var(--ink-2); }
+  details summary { cursor: pointer; width: fit-content; }
+  details[open] summary { margin-bottom: 10px; }
+  details .field { margin-top: 2px; }
+  details input { font-family: var(--mono) !important; font-size: 14px !important; }
+  .help { font-size: 13px; color: var(--ink-3); }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 4px; }
+  .primary { height: 44px; padding: 0 20px; border: 0; border-radius: 7px; background: var(--accent); color: var(--on-accent); font: 600 15px var(--sans); cursor: pointer; transition: filter 120ms; }
+  .primary:hover { filter: brightness(1.08); }
+  .primary:active { transform: translateY(1px); }
+  .primary[disabled] { opacity: 0.55; cursor: progress; }
+  .secondary { height: 44px; padding: 0 16px; border-radius: 7px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: 550 14px var(--sans); cursor: pointer; }
+  .secondary:hover { border-color: var(--ink-3); }
+  .link { border: 0; background: none; padding: 0; color: var(--ink-2); font: 14px var(--sans); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); cursor: pointer; }
+  .link:hover { color: var(--ink); text-decoration-color: currentColor; }
+
+  .status { display: flex; align-items: center; gap: 10px; color: var(--ink-2); }
+  .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--accent); animation: spin 0.7s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .done-mark { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
+  .done-mark.bad { background: var(--danger); }
+
+  .steps { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 6px; padding: 0; list-style: none; font: 12px/1 var(--mono); color: var(--ink-3); }
+  .steps li { display: flex; align-items: center; gap: 6px; }
+  .steps li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; }
+  .steps li.done { color: var(--ink-2); }
+  .steps li.done::before { background: currentColor; }
+  .steps li.now { color: var(--ink); font-weight: 600; }
+  .steps li.now::before { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+  .route { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: 12px/1.4 var(--mono); color: var(--ink-3); }
+  .route b { color: var(--ink-2); font-weight: 500; }
+  .match { margin-left: auto; padding: 3px 7px; border: 1px solid var(--line-2); border-radius: 5px; font: 600 12px/1 var(--mono); letter-spacing: 0.12em; color: var(--ink); }
+  .field-error { color: var(--danger); font-size: 13.5px; font-weight: 500; }
+  .content > section, .content > form { animation: enter 180ms ease-out; }
+  @keyframes enter { from { opacity: 0; transform: translateY(4px); } }
+  @media (prefers-reduced-motion: reduce) { .content > section, .content > form { animation: none; } }
+  .fine { margin-top: auto; padding-top: 40px; max-width: 400px; margin-left: clamp(0px, 9vw, 112px); font-size: 12.5px; line-height: 1.5; color: var(--ink-3); }
+
+  /* right: the console */
+  .console { background: var(--console); color: var(--console-ink); display: flex; flex-direction: column; min-width: 0; padding-block: 20px 24px; padding-left: 24px; padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+  @media (max-width: 860px) { .console { min-height: 260px; } .fine { margin-left: 0; } .content { margin-left: 0; } }
+  .console header { display: flex; align-items: center; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--console-line); }
+  .console h2 { margin: 0; font: 600 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--console-dim); }
+  .console .show-tab { margin-left: auto; height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--console-line); background: transparent; color: var(--console-ink); font: 12px var(--mono); cursor: pointer; }
+  .console .show-tab:hover { border-color: var(--console-dim); }
+  ol.log { list-style: none; margin: 0; padding: 14px 0 0; display: grid; gap: 9px; font: 12.5px/1.5 var(--mono); overflow-y: auto; }
+  ol.log li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; min-width: 0; }
+  ol.log time { color: var(--console-dim); font-variant-numeric: tabular-nums; }
+  ol.log li span { overflow-wrap: anywhere; }
+  ol.log li.now span::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%; background: var(--live); vertical-align: middle; animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.25; } }
+  .console .url { margin-top: auto; padding-top: 18px; font: 12px/1.5 var(--mono); color: var(--console-dim); overflow-wrap: anywhere; }
+  @media (prefers-reduced-motion: reduce) { .spinner, ol.log li.now span::after { animation: none; } }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <main class="task">
+    <div class="bar"><img src="__ICON__" alt=""> Doppel <span class="where" title="Doppel shows this code where you asked it to sign in. Check they match.">match code <span class="match" id="match"></span></span></div>
+
+    <div class="content" aria-live="polite">
+      <!-- credentials -->
+      <section id="v-credentials" hidden>
+        <ol class="steps" aria-label="Progress"><li data-step="password">Password</li><li data-step="code">Code, if asked</li><li data-step="done">Signed in</li></ol>
+        <div class="target"><img class="fav" alt="" hidden><span class="target-url"></span></div>
+        <h1>Sign in to <span class="site"></span></h1>
+        <p class="lede">Doppel types this into <span class="site"></span> in its own browser and keeps the session, so it can capture pages there that need your account. Only continue if you asked Doppel to do this.</p>
+        <div class="route"><b>127.0.0.1</b> → Doppel's browser → <b class="site"></b></div>
+      </section>
+      <form id="f-cred" hidden novalidate>
+        <div class="alert" id="cred-error" role="alert" hidden><b class="said"></b><span class="msg"></span></div>
+        <div class="field">
+          <label for="username" id="l-username">Email or username</label>
+          <span class="field-error" id="e-username" hidden></span>
+          <input id="username" aria-describedby="e-username" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+        </div>
+        <div class="field">
+          <label for="password" id="l-password">Password</label>
+          <span class="field-error" id="e-password" hidden></span>
+          <div class="control">
+            <input id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="e-password cred-error pw-help">
+            <button type="button" class="reveal" id="reveal" aria-controls="password" aria-pressed="false" aria-label="Show password as plain text. It will be visible on screen.">Show</button>
+          </div>
+          <span class="help" id="pw-help">Paste it from your password manager. Saved <span class="site"></span> logins don't fill in here because this page isn't <span class="site"></span>.</span>
+        </div>
+        <label class="option remember" for="remember">
+          <input type="checkbox" id="remember">
+          <span>Save to macOS Keychain<small>Stored as “Doppel login” for <span class="site"></span>. Doppel then signs in again by itself when the session expires. Remove it any time with doppel_logins.</small></span>
+        </label>
+        <details class="remember" id="totp-box">
+          <summary>Uses an authenticator app?</summary>
+          <div class="field">
+            <label for="totp">Setup key or otpauth:// link</label>
+            <input id="totp" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+            <span class="help">Optional. With the key, Doppel enters 2FA codes itself. Without it, it asks you for each code.</span>
+          </div>
+        </details>
+        <div class="actions">
+          <button class="primary" type="submit" id="b-cred">Sign in</button>
+          <button class="link focus-site" type="button">I'll type it in the <span class="site"></span> tab</button>
+        </div>
+      </form>
+
+      <!-- code -->
+      <section id="v-code" hidden>
+        <ol class="steps" aria-label="Progress"><li data-step="password">Password</li><li data-step="code">Code</li><li data-step="done">Signed in</li></ol>
+        <div class="target"><img class="fav" alt="" hidden><span class="target-url"></span></div>
+        <h1>Enter the code</h1>
+        <p class="lede"><span class="site"></span> is asking for a verification code.</p>
+      </section>
+      <form id="f-code" hidden novalidate>
+        <blockquote class="quote" id="code-hint" hidden><span class="who"></span><span class="msg"></span></blockquote>
+        <div class="alert" id="code-error" role="alert" hidden><b class="said"></b><span class="msg"></span></div>
+        <div class="field">
+          <label for="code">Security code</label>
+          <span class="field-error" id="e-code" hidden></span>
+          <input id="code" aria-describedby="e-code code-error" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9A-Za-z]*" maxlength="12" required aria-describedby="code-error">
+        </div>
+        <div class="actions">
+          <button class="primary" type="submit">Verify</button>
+          <button class="link focus-site" type="button">Show the <span class="site"></span> tab</button>
+        </div>
+      </form>
+
+      <!-- waiting: working / approve / captcha / manual -->
+      <section id="v-wait" hidden>
+        <ol class="steps" aria-label="Progress"><li data-step="password">Password</li><li data-step="code">Code, if asked</li><li data-step="done">Signed in</li></ol>
+        <div class="target"><img class="fav" alt="" hidden><span class="target-url"></span></div>
+        <h1 id="wait-title" tabindex="-1">Signing in</h1>
+        <p class="lede" id="wait-msg"></p>
+        <div class="status" id="wait-status"><span class="spinner" aria-hidden="true"></span><span id="wait-line">Working in the <span class="site"></span> tab…</span></div>
+        <div class="actions" id="wait-actions" hidden>
+          <button class="secondary focus-site" type="button">Show the <span class="site"></span> tab</button>
+          <button class="link" id="b-done" type="button">I'm signed in</button>
+        </div>
+      </section>
+
+      <!-- done / failed -->
+      <section id="v-end" hidden>
+        <div class="done-mark" id="end-mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9.5l3.2 3L14 5.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h1 id="end-title"></h1>
+        <p class="lede" id="end-msg"></p>
+        <p class="help">You can close this tab.</p>
+      </section>
+    </div>
+
+    <p class="fine">Your password goes from this page to Doppel's browser on this Mac and nowhere else. It isn't sent to the AI, and it's only stored if you choose Keychain.</p>
+  </main>
+
+  <aside class="console" aria-label="What Doppel is doing">
+    <header><h2>In the <span class="site"></span> tab</h2><button class="show-tab focus-site" type="button">Show tab</button></header>
+    <ol class="log" id="log"></ol>
+    <div class="url" id="url"></div>
+  </aside>
+</div>
+<script>
+  const base = location.pathname;
+  const $ = (id) => document.getElementById(id);
+  const all = (sel) => document.querySelectorAll(sel);
+  let seq = -1, shown = "", codeLength = null;
+  const groups = { credentials: ["v-credentials", "f-cred"], code: ["v-code", "f-code"], wait: ["v-wait"], end: ["v-end"] };
+  function view(name) {
+    for (const [k, ids] of Object.entries(groups)) for (const id of ids) $(id).hidden = k !== name;
+  }
+  function alertBox(el, site, msg) {
+    el.hidden = !msg;
+    if (!msg) return;
+    el.querySelector(".said").textContent = msg.startsWith("That doesn't") || msg.startsWith("The site") ? "" : site + " said: ";
+    el.querySelector(".msg").textContent = msg;
+  }
+  async function send(answer) {
+    try {
+      await fetch(base + "answer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(answer) });
+    } catch {}
+    poll();
+  }
+  const hhmmss = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+
+  let reached = "password";
+  function steps(current) {
+    const order = ["password", "code", "done"];
+    if (order.indexOf(current) > order.indexOf(reached)) reached = current;
+    all(".steps li").forEach((li) => {
+      const i = order.indexOf(li.dataset.step), r = order.indexOf(reached);
+      li.className = i < r ? "done" : i === r ? "now" : "";
+      if (i === r) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+    });
+  }
+  function fieldError(id, msg) {
+    const el = $("e-" + id);
+    el.textContent = msg || "";
+    el.hidden = !msg;
+    $(id).setAttribute("aria-invalid", msg ? "true" : "false");
+  }
+  function render(s) {
+    all(".site").forEach((e) => (e.textContent = s.site));
+    $("match").textContent = s.code || "";
+    let shortUrl = "";
+    try { const u = new URL(s.target); shortUrl = u.host + (u.pathname === "/" ? "" : u.pathname); } catch {}
+    all(".target-url").forEach((e) => (e.textContent = shortUrl || s.site));
+    all(".fav").forEach((e) => { if (s.favicon) { e.src = s.favicon; e.hidden = false; } });
+    $("url").textContent = s.target || "";
+    all(".remember").forEach((e) => (e.hidden = !s.canRemember));
+    document.title = (s.phase === "done" ? "Signed in · " : "Sign in · ") + s.site;
+
+    const log = s.log || [];
+    const active = !["done", "failed"].includes(s.phase);
+    $("log").replaceChildren(...log.map((l, i) => {
+      const li = document.createElement("li");
+      if (active && i === log.length - 1) li.className = "now";
+      const t = document.createElement("time"); t.textContent = hhmmss(l.t);
+      const sp = document.createElement("span"); sp.textContent = l.text;
+      li.append(t, sp);
+      return li;
+    }));
+    $("log").scrollTop = $("log").scrollHeight;
+
+    const p = s.phase;
+    if (p === "credentials") {
+      const f = s.fields || {};
+      $("l-username").textContent = f.usernameLabel || "Email or username";
+      $("l-password").textContent = f.passwordLabel || "Password";
+      if (f.username && !$("username").value) $("username").value = f.username;
+      alertBox($("cred-error"), s.site, s.error);
+      $("password").setAttribute("aria-invalid", s.error ? "true" : "false");
+      $("b-cred").disabled = false;
+      $("b-cred").textContent = "Sign in";
+      steps("password");
+      view("credentials");
+      if (shown !== p) ($("username").value ? $("password") : $("username")).focus();
+    } else if (p === "code") {
+      const hint = $("code-hint");
+      hint.hidden = !s.hint;
+      hint.querySelector(".who").textContent = s.site;
+      hint.querySelector(".msg").textContent = s.hint || "";
+      alertBox($("code-error"), s.site, s.error);
+      $("code").setAttribute("aria-invalid", s.error ? "true" : "false");
+      codeLength = (s.fields && s.fields.maxLength) || null;
+      steps("code");
+      view("code");
+      if (shown !== p) { $("code").value = ""; fieldError("code", ""); $("code").focus(); }
+    } else if (p === "done" || p === "failed") {
+      const ok = p === "done";
+      $("end-mark").classList.toggle("bad", !ok);
+      $("end-mark").innerHTML = ok
+        ? '<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9.5l3.2 3L14 5.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        : '<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 4.5v5.5M9 13.2v.3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+      $("end-title").textContent = ok ? "Signed in to " + s.site + (s.account ? " as " + s.account : "") : "Sign-in stopped";
+      $("end-msg").textContent = s.message || "";
+      if (ok) steps("done");
+      view("end");
+    } else {
+      const titles = { working: "Signing in", approve: "Approve the sign-in", captcha: "Security check", manual: "Finish in the " + s.site + " tab" };
+      $("wait-title").textContent = titles[p] || "Signing in";
+      $("wait-msg").textContent = p === "working" ? "" : s.message || "";
+      $("wait-msg").hidden = p === "working" || !s.message;
+      $("wait-line").textContent = p === "working" ? (s.message && s.message !== "Signing in…" ? s.message : "Working in the " + s.site + " tab…") : "Waiting for you. Doppel continues on its own.";
+      $("wait-actions").hidden = p === "working";
+      $("b-done").textContent = p === "captcha" ? "I've finished the check" : "I'm signed in";
+      view("wait");
+      if (shown !== p && p !== "working") $("wait-title").focus();
+    }
+    shown = p;
+  }
+  async function poll() {
+    try {
+      const s = await (await fetch(base + "state", { cache: "no-store" })).json();
+      if (s.seq !== seq) { seq = s.seq; render(s); }
+    } catch { /* Doppel finished and closed the page's server */ }
+  }
+
+  $("reveal").onclick = () => {
+    const pw = $("password");
+    const show = pw.type === "password";
+    pw.type = show ? "text" : "password";
+    pw.classList.toggle("pw", show);
+    $("reveal").textContent = show ? "Hide" : "Show";
+    $("reveal").setAttribute("aria-pressed", String(show));
+    pw.focus();
+  };
+  $("f-cred").onsubmit = (e) => {
+    e.preventDefault();
+    const u = $("username"), pw = $("password");
+    fieldError("username", u.value.trim() ? "" : "Enter your " + ($("l-username").textContent || "username").toLowerCase());
+    fieldError("password", pw.value ? "" : "Enter your password");
+    if (!u.value.trim()) return u.focus();
+    if (!pw.value) return pw.focus();
+    $("b-cred").disabled = true;
+    $("b-cred").textContent = "Signing in…";
+    send({ type: "credentials", username: u.value.trim(), password: pw.value, remember: $("remember").checked, totp: $("totp").value.trim() || undefined });
+    pw.value = "";
+  };
+  $("code").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/[\s-]/g, ""); });
+  $("f-code").onsubmit = (e) => {
+    e.preventDefault();
+    const c = $("code").value.replace(/[\s-]/g, "");
+    if (!c) { fieldError("code", "Enter the security code"); return $("code").focus(); }
+    if (codeLength && c.length !== codeLength) { fieldError("code", "You've entered " + c.length + " characters. The code is " + codeLength + "."); return $("code").focus(); }
+    fieldError("code", "");
+    send({ type: "code", code: c });
+  };
+  all(".focus-site").forEach((b) => (b.onclick = () => send({ type: "focus" })));
+  $("b-done").onclick = () => send({ type: "done" });
+  poll();
+  setInterval(poll, 600);
+</script>
+</body>
+</html>

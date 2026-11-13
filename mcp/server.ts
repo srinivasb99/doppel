@@ -5,12 +5,12 @@
  *
  * Transport: stdio. Never write to stdout except through the transport.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { CallToolResult, Icon } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { analyzeHtml } from "../lib/analyze";
 import { DEFAULT_CONVERSION_OPTIONS, generateNextApp, htmlToJsxComponent, slugProjectName } from "../lib/converter";
@@ -126,8 +126,32 @@ function progressReporter(extra: unknown, total: number) {
 
 /* ── server ──────────────────────────────────────────────────────────────── */
 
+/** Brand icons for clients that show them (serverInfo.icons), inlined as data URIs so stdio installs need no hosting. */
+function loadIcons(): Icon[] | undefined {
+  const dir = join(HYDRATE_ROOT, "assets", "brand");
+  const icons: Icon[] = [];
+  const add = (file: string, mimeType: string, sizes: string[]) => {
+    const path = join(dir, file);
+    if (!existsSync(path)) return;
+    icons.push({ src: `data:${mimeType};base64,${readFileSync(path).toString("base64")}`, mimeType, sizes });
+  };
+  add("doppel-icon.svg", "image/svg+xml", ["any"]);
+  add("doppel-128.png", "image/png", ["128x128"]);
+  add("doppel-48.png", "image/png", ["48x48"]);
+  return icons.length ? icons : undefined;
+}
+
 export function createHydrateServer(): McpServer {
-  const server = new McpServer({ name: "doppel", version: VERSION }, { instructions: INSTRUCTIONS });
+  const server = new McpServer(
+    {
+      name: "doppel",
+      title: "Doppel",
+      version: VERSION,
+      description: "Capture any page as you see it and turn it into a clean Next.js project.",
+      icons: loadIcons(),
+    },
+    { instructions: INSTRUCTIONS },
+  );
   registerDoppelTools(server);
 
   server.registerTool(
@@ -154,7 +178,7 @@ export function createHydrateServer(): McpServer {
     {
       title: "Convert HTML to a Next.js project",
       description:
-        "Convert an HTML page into a complete Next.js App Router + TypeScript project. Produces app/layout.tsx (Next metadata from <head>: title, description, Open Graph, icons, canonical), app/page.tsx, one component per top-level section in components/generated/ (semantically named), original CSS in public/hydrate-capture.css, data: URIs extracted to public/assets, and CONVERSION_REPORT.md listing everything that needs review. JSX is correct React: className/htmlFor, style objects, defaultValue/defaultChecked for form fields, preserved inline whitespace and <pre> content, invalid attributes and javascript: URLs removed. With outputDir the project is written to disk; without it the main source files are returned inline (dry run).",
+        "Convert an HTML page into a complete Next.js App Router + TypeScript project. Produces app/layout.tsx (Next metadata from <head>: title, description, Open Graph, icons, canonical), app/page.tsx, one component per top-level section in components/generated/ (semantically named), original CSS in public/styles/site.css, data: URIs extracted to public/assets, and CONVERSION_REPORT.md listing everything that needs review. JSX is correct React: className/htmlFor, style objects, defaultValue/defaultChecked for form fields, preserved inline whitespace and <pre> content, invalid attributes and javascript: URLs removed. With outputDir the project is written to disk; without it the main source files are returned inline (dry run).",
       inputSchema: {
         ...sourceShape,
         outputDir: z
@@ -423,7 +447,7 @@ export function createHydrateServer(): McpServer {
    - give components clear names and props; extract repeated markup (cards, list items, nav links, logos) into typed arrays rendered with .map() and stable keys
    - port interactive behaviour (menus, tabs, accordions, carousels, forms) from public/hydrate-scripts into "use client" components with useState/useEffect; once nothing depends on the captured scripts, remove HydrateRuntime and public/hydrate-scripts
    - use next/link for internal links and next/image where intrinsic sizes are known
-   - keep public/hydrate-capture.css unless you are deliberately moving styles to CSS Modules/Tailwind
+   - keep public/styles/site.css unless you are deliberately moving styles to CSS Modules/Tailwind
 5. Re-run hydrate_verify_project with build=true and report what changed and anything you could not carry over.`,
           },
         },

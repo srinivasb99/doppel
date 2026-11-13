@@ -1,5 +1,7 @@
-// A slim, throwaway copy of the user's Brave profile: just enough for sites to see the user as logged in.
-// The real profile is only ever read. The copy lives outside the repo (it holds session cookies).
+// Browser profiles for capture sessions. Two sources of logins:
+//  - "brave": a slim, throwaway copy of the user's own Brave profile (their everyday logins). The real profile is only read.
+//  - "doppel": Doppel's own browser, one persistent profile per site, signed in through doppel_login.
+// Each session runs on a fresh copy, so parallel captures never share a profile lock. Copies live outside the repo.
 import { cp, mkdir, readdir, rm, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -45,6 +47,70 @@ export async function freshProfile(hosts, sessionId) {
   // Locks copied mid-write would make the browser refuse the profile.
   for (const lock of ["SingletonLock", "SingletonCookie", "SingletonSocket"]) await rm(path.join(dir, lock), { force: true });
   return dir;
+}
+
+/** Folders that are only caches; never worth copying into a session. */
+const CACHE_DIRS = new Set(["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "ShaderCache", "GraphiteDawnCache", "CacheStorage", "Crashpad", "component_crx_cache", "optimization_guide_model_store", "BrowserMetrics"]);
+
+/** Doppel's own per-site browser profiles (persistent; written by doppel_login). */
+export const SITE_PROFILES = path.join(SLIM_ROOT, "profiles");
+
+const MULTI_PART_TLDS = /\.(co|com|net|org|gov|edu|ac|ne|or)\.[a-z]{2}$/i;
+/** The site a host belongs to (app.example.co.uk → example.co.uk), so one login covers its subdomains. */
+export function siteKey(hostOrUrl) {
+  let host = hostOrUrl;
+  try {
+    host = new URL(hostOrUrl).hostname;
+  } catch {
+    /* already a host */
+  }
+  host = host.toLowerCase().replace(/^www\./, "");
+  if (/^[\d.]+$/.test(host) || host === "localhost") return host;
+  const parts = host.split(".");
+  return parts.slice(MULTI_PART_TLDS.test(host) ? -3 : -2).join(".");
+}
+
+export const siteProfileDir = (site) => path.join(SITE_PROFILES, siteKey(site));
+/** True once doppel_login has saved a signed-in profile for this site. */
+export const hasSiteProfile = (site) => existsSync(path.join(siteProfileDir(site), "doppel-site.json"));
+
+/** Copies a Doppel site profile into a throwaway session profile and returns its path. */
+export async function sessionFromSite(site, sessionId) {
+  const source = siteProfileDir(site);
+  const dir = path.join(SLIM_ROOT, "sessions", sessionId);
+  await rm(dir, { recursive: true, force: true });
+  await cp(source, dir, {
+    recursive: true,
+    force: true,
+    filter: (from) => !CACHE_DIRS.has(path.basename(from)) && !/^Singleton/.test(path.basename(from)),
+  });
+  return dir;
+}
+
+/** A brand-new empty profile (no logins at all). */
+export async function emptyProfile(sessionId) {
+  const dir = path.join(SLIM_ROOT, "sessions", sessionId);
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dir, { recursive: true });
+  return dir;
+}
+
+/** Brave if installed, else Chrome / Chromium / Edge. Override with DOPPEL_BRAVE_APP or DOPPEL_CHROME. */
+export function browserExecutable() {
+  const candidates = [
+    process.env.DOPPEL_CHROME,
+    BRAVE_APP,
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/usr/bin/brave-browser",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+  ].filter(Boolean);
+  const found = candidates.find((c) => existsSync(c));
+  if (!found) throw new Error("No Chromium-based browser found. Install Brave or Chrome, or set DOPPEL_CHROME.");
+  return found;
 }
 
 export async function dropProfile(dir) {

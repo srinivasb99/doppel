@@ -460,7 +460,7 @@ export async function generateNextApp(
     { path: "app/layout.tsx", content: layoutTsx },
     { path: "app/page.tsx", content: pageTsx },
     { path: "app/globals.css", content: "html,\nbody {\n  margin: 0;\n  min-height: 100%;\n}\n" },
-    { path: "public/hydrate-capture.css", content: preservedCss },
+    { path: "public/styles/site.css", content: preservedCss },
     { path: ".gitignore", content: "node_modules\n.next\nout\ntsconfig.tsbuildinfo\n.env*.local\n.DS_Store\n" },
     ...(hasRuntime ? [{ path: "components/HydrateRuntime.tsx", content: buildHydrateRuntimeComponent() }] : []),
     ...(ctx.undeclaredTags.size ? [{ path: "types/hydrate-elements.d.ts", content: buildElementDeclarations(ctx.undeclaredTags) }] : []),
@@ -617,6 +617,11 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: process.cwd(),
   },
+  // Let \`next dev\` serve its client code to http://127.0.0.1 too (it only trusts localhost by default), or the
+  // page never hydrates there.
+  allowedDevOrigins: ["127.0.0.1"],
+  // No dev-mode badge drawn over the page: the clone should look exactly like the original, even in \`next dev\`.
+  devIndicators: false,
 };
 
 export default nextConfig;
@@ -685,7 +690,7 @@ function buildLayoutTsx({
       (link) =>
         `        <link rel="stylesheet" href={${JSON.stringify(link.href)}}${link.media ? ` media={${JSON.stringify(link.media)}}` : ""} />`,
     ),
-    '        <link rel="stylesheet" href="/hydrate-capture.css" />',
+    '        <link rel="stylesheet" href="/styles/site.css" />',
   ];
 
   return `import type { Metadata${metadata.themeColor ? ", Viewport" : ""} } from "next";
@@ -1222,8 +1227,10 @@ export function inferComponentName(element: Element, index: number): string {
     toComponentName(meaningfulClassToken(element.getAttribute("class") || "")),
   ].filter(Boolean);
 
+  // A piece with no heading is named for what it holds: its first labelled control ("Open menu" → OpenMenu).
+  const control = toComponentName(element.querySelector("[aria-label]")?.getAttribute("aria-label") || "");
   const base = candidates[0];
-  if (!base) return `Section${index}`;
+  if (!base) return control || `Section${index}`;
 
   const suffix = landmarkNames[tag] ? landmarkNames[tag].replace(/^Site/, "") : "Section";
   return /(Section|Header|Footer|Nav|Navigation|Bar|Banner|Hero|Form|Sidebar|Grid|List|Content)$/.test(base)
@@ -1246,11 +1253,15 @@ function meaningfulId(id: string): string {
   return words.join(" ");
 }
 
+const TRAILING_FILLER = /^(a|an|the|and|or|for|of|to|in|on|at|with|your|our|my|by|from|is|are)$/i;
+/** A section's heading as a name: its first sentence, up to three words, no trailing filler ("Everything App for your teams" → "Everything App"). */
 function firstHeadingText(element: Element): string {
   const heading = element.querySelector("h1, h2, h3");
   const text = (heading?.textContent || "").replace(/\s+/g, " ").trim();
-  if (!text || text.length > 60) return "";
-  return text.split(" ").slice(0, 4).join(" ");
+  if (!text) return "";
+  const words = text.split(/[.!?:|–—]\s/)[0].split(" ").filter((w) => /[a-z0-9]/i.test(w)).slice(0, 3);
+  while (words.length > 1 && TRAILING_FILLER.test(words.at(-1)!)) words.pop();
+  return words.join(" ");
 }
 
 function meaningfulClassToken(className: string): string {
@@ -1618,6 +1629,8 @@ function splitSrcSet(value: string): string[] {
 function isRelativeUrl(value: string): boolean {
   if (!value) return false;
   if (value.startsWith("#") || value.startsWith("//")) return false;
+  // Doppel's own files in the generated project's public/doppel/ (recorded media): already local, never the original site's.
+  if (value.startsWith("/doppel/")) return false;
   return !/^[a-z][a-z0-9+.-]*:/i.test(value);
 }
 
@@ -1834,7 +1847,7 @@ npm run build
 - \`app/layout.tsx\` — root layout, metadata, stylesheet links
 - \`app/page.tsx\` — the page, composed from section components
 - \`components/generated/\` — one component per top-level section
-- \`public/hydrate-capture.css\` — the original page's CSS, unchanged
+- \`public/styles/site.css\` — the original page's CSS, unchanged
 - \`public/assets/\` — images/fonts extracted from inline data: URIs
 ${hasRuntime ? "- `components/HydrateRuntime.tsx` + `public/hydrate-scripts/` — the original scripts, replayed after mount\n" : ""}
 See \`CONVERSION_REPORT.md\` for what needs a human (or agent) pass.
@@ -1881,12 +1894,12 @@ ${warnings.length ? warnings.map((w) => `- ${w}`).join("\n") : "- Nothing flagge
 1. Rename components and move repeated markup (cards, list items, nav links) into arrays rendered with \`.map()\`.
 2. Replace behaviour in \`public/hydrate-scripts\` with React state/effects in \`"use client"\` components, then remove \`HydrateRuntime\`.
 3. Internal \`<a href="/…">\` → \`next/link\`; images with known sizes → \`next/image\`.
-4. Move rules you own out of \`public/hydrate-capture.css\` into CSS Modules or Tailwind; delete unused rules.
+4. Move rules you own out of \`public/styles/site.css\` into CSS Modules or Tailwind; delete unused rules.
 5. Run \`npm run typecheck && npm run build\` after each step.
 
 ## How it works
 
-CSS is served unchanged from public/hydrate-capture.css so animations and media queries keep working. When script preservation is on, captured scripts are written to public/hydrate-scripts and replayed by components/HydrateRuntime.tsx after React mounts; the runtime also restarts CSS animations, nudges audio/video and dispatches lifecycle events used by carousels. Some saved-page scripts depend on services of the original site and will not work offline.
+CSS is served unchanged from public/styles/site.css so animations and media queries keep working. When script preservation is on, captured scripts are written to public/hydrate-scripts and replayed by components/HydrateRuntime.tsx after React mounts; the runtime also restarts CSS animations, nudges audio/video and dispatches lifecycle events used by carousels. Some saved-page scripts depend on services of the original site and will not work offline.
 `;
 }
 
